@@ -27,10 +27,50 @@ class ScrollAccessibilityService : AccessibilityService() {
 
         when (pkg) {
             AppDetector.INSTAGRAM_PACKAGE -> handleInstagram(event)
-            AppDetector.FACEBOOK_PACKAGE -> Log.d(tag, "Facebook event: ${event.className} desc='${event.contentDescription}'")
-            AppDetector.FACEBOOK_LITE_PACKAGE -> Log.d(tag, "Facebook Lite event: ${event.className} desc='${event.contentDescription}'")
+            AppDetector.FACEBOOK_PACKAGE -> logAppNodes("FB", event)
+            AppDetector.FACEBOOK_LITE_PACKAGE -> handleFacebookLite(event)
             AppDetector.TIKTOK_PACKAGE -> Log.d(tag, "TikTok active (rules pending)")
             AppDetector.YOUTUBE_PACKAGE -> Log.d(tag, "YouTube active (rules pending)")
+        }
+    }
+
+    private fun handleFacebookLite(event: AccessibilityEvent) {
+        logAppNodes("FB_LITE", event)
+
+        // Temporary test: block RecyclerView scrolling in FB Lite.
+        // Note: this will also trigger on Home/Chats until we narrow it to Reels.
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+            event.className?.toString() == "androidx.recyclerview.widget.RecyclerView"
+        ) {
+            BlockController.goBack(this, "FB_LITE RecyclerView scroll")
+        }
+    }
+
+    private fun logAppNodes(label: String, event: AccessibilityEvent) {
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        ) {
+            val eventName = AccessibilityEvent.eventTypeToString(event.eventType)
+            Log.d(tag, "[$label] $eventName class=${event.className} desc=${event.contentDescription} text=${event.text}")
+            val root = rootInActiveWindow
+            if (root == null) {
+                Log.d(tag, "  [$label] rootInActiveWindow is NULL")
+                return
+            }
+            dumpNodes(label, root, 0)
+        }
+    }
+
+    private fun dumpNodes(label: String, node: AccessibilityNodeInfo?, depth: Int) {
+        if (node == null || depth > 12) return
+        val id = node.viewIdResourceName
+        val desc = node.contentDescription
+        val text = node.text
+        if (!id.isNullOrBlank() || !desc.isNullOrBlank() || !text.isNullOrBlank()) {
+            Log.d(tag, "  [$label d=$depth] cls=${node.className} id=$id desc=$desc text=$text selected=${node.isSelected}")
+        }
+        for (i in 0 until node.childCount) {
+            dumpNodes(label, node.getChild(i), depth + 1)
         }
     }
 
@@ -74,7 +114,7 @@ class ScrollAccessibilityService : AccessibilityService() {
                 currentReelDesc != allowedDmReelDesc
             ) {
                 resetDmSession()
-                BlockController.goBack(this, "Reel changed from '$allowedDmReelDesc' to '$currentReelDesc'")
+                BlockController.goBack(this, "Reel changed from $allowedDmReelDesc to $currentReelDesc")
                 return
             }
         } else {
