@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "com.stopscroll.app-debug-32:/xml_accessibility_service_config.xml.flat",
+        "source": "com.stopscroll.app-main-34:/xml/accessibility_service_config.xml"
+    },
+    {
+        "merged": "/home/madhatter/.gradle/daemon/8.13/com.stopscroll.app-debug-32:/xml_accessibility_service_config.xml.flat",
+        "source": "/home/madhatter/.gradle/daemon/8.13/com.stopscroll.app-main-34:/xml/accessibility_service_config.xml"
+    },
+    {
+        "merged": "com.stopscroll.app-debug-32:/drawable_stopscroll_logo.jpg.flat",
+        "source": "com.stopscroll.app-main-34:/drawable/stopscroll_logo.jpg"
+    }
+]

@@ -1,0 +1,4 @@
+R_DEF: Internal format may change without notice
+local
+drawable stopscroll_logo
+xml accessibility_service_config
