@@ -26,8 +26,8 @@ StopScroll uses the Android Accessibility Service to detect and interrupt addict
 | App | Package Name | Status | Behavior |
 | :--- | :--- | :--- | :--- |
 | **Instagram** | `com.instagram.android` | Active | Blocks Reels tab; allows 1 DM-shared Reel, blocks scrolling to the next |
-| **Facebook** | `com.facebook.katana` | Planned | Toggleable in UI; event logging enabled for rule tuning |
-| **Facebook Lite** | `com.facebook.lite` | Planned | Toggleable in UI; event logging enabled for rule tuning |
+| **Facebook** | `com.facebook.katana` | Active | Toggleable in UI; event logging enabled for rule tuning |
+| **Facebook Lite** | `com.facebook.lite` | Active | Toggleable in UI; event logging enabled for rule tuning |
 | **TikTok** | `com.zhiliaoapp.musically` | Planned | Toggleable in UI; detection rules coming next |
 | **YouTube** | `com.google.android.youtube` | Planned | Toggleable in UI; Shorts detection coming next |
 
