@@ -9,6 +9,67 @@ import com.stopscroll.detection.AppDetector
 
 class ScrollAccessibilityService : AccessibilityService() {
 
+    companion object {
+        @Volatile
+        var instance: ScrollAccessibilityService? = null
+            private set
+
+        const val LBANKALIK_PACKAGE = "com.attijariwafabank.lbankalik"
+
+        // Packages that immediately disable this service on launch
+        val bankingAutoDisablePackages = setOf(
+            LBANKALIK_PACKAGE
+        )
+
+        val allowedTargetPackages = setOf(
+            AppDetector.INSTAGRAM_PACKAGE,
+            AppDetector.FACEBOOK_PACKAGE,
+            AppDetector.FACEBOOK_LITE_PACKAGE,
+            AppDetector.TIKTOK_PACKAGE,
+            AppDetector.YOUTUBE_PACKAGE
+        )
+
+
+        fun enableNow(context: android.content.Context): Boolean {
+            return try {
+                val component = "${context.packageName}/${ScrollAccessibilityService::class.java.name}"
+                val resolver = context.contentResolver
+                val existing = android.provider.Settings.Secure.getString(
+                    resolver,
+                    android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                ).orEmpty()
+
+                val updated = if (existing.isBlank()) {
+                    component
+                } else if (existing.split(":").contains(component)) {
+                    existing
+                } else {
+                    "$existing:$component"
+                }
+
+                android.provider.Settings.Secure.putString(
+                    resolver,
+                    android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                    updated
+                )
+                android.provider.Settings.Secure.putString(
+                    resolver,
+                    android.provider.Settings.Secure.ACCESSIBILITY_ENABLED,
+                    "1"
+                )
+                true
+            } catch (e: SecurityException) {
+                false
+            }
+        }
+
+        fun disableNow(): Boolean {
+            val service = instance ?: return false
+            service.disableSelf()
+            return true
+        }
+    }
+
     private val tag = "StopScroll"
     private var allowedDmReelDesc: String? = null
     private var inDmReelSession = false
@@ -16,13 +77,32 @@ class ScrollAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        Log.d(tag, "Accessibility service connected (BLOCKING ACTIVE)")
+        instance = this
+        Log.d(tag, "Accessibility service connected (strict allowlist + banking auto-disable)")
+    }
+
+    override fun onDestroy() {
+        instance = null
+        super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         val pkg = event.packageName?.toString() ?: return
 
+        // Auto-disable immediately on banking app launch (never inspect or read UI)
+        if (pkg in bankingAutoDisablePackages) {
+            Log.d(tag, "Banking app detected ($pkg) — starting watcher & calling disableSelf()")
+            val watcherIntent = android.content.Intent(this, BankingWatcherService::class.java)
+            androidx.core.content.ContextCompat.startForegroundService(this, watcherIntent)
+            disableSelf()
+            return
+        }
+
+        // Immediate allowlist guard: never inspect, log, or act on non-target apps
+        if (pkg !in allowedTargetPackages) return
+
+        // Respect per-app toggle
         if (!AppDetector.isAppEnabled(this, pkg)) return
 
         when (pkg) {
@@ -36,9 +116,6 @@ class ScrollAccessibilityService : AccessibilityService() {
 
     private fun handleFacebookLite(event: AccessibilityEvent) {
         logAppNodes("FB_LITE", event)
-
-        // Temporary test: block RecyclerView scrolling in FB Lite.
-        // Note: this will also trigger on Home/Chats until we narrow it to Reels.
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
             event.className?.toString() == "androidx.recyclerview.widget.RecyclerView"
         ) {
@@ -52,11 +129,8 @@ class ScrollAccessibilityService : AccessibilityService() {
         ) {
             val eventName = AccessibilityEvent.eventTypeToString(event.eventType)
             Log.d(tag, "[$label] $eventName class=${event.className} desc=${event.contentDescription} text=${event.text}")
-            val root = rootInActiveWindow
-            if (root == null) {
-                Log.d(tag, "  [$label] rootInActiveWindow is NULL")
-                return
-            }
+            val root = rootInActiveWindow ?: return
+            if (root.packageName?.toString() !in allowedTargetPackages) return
             dumpNodes(label, root, 0)
         }
     }
@@ -76,6 +150,7 @@ class ScrollAccessibilityService : AccessibilityService() {
 
     private fun handleInstagram(event: AccessibilityEvent) {
         val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != AppDetector.INSTAGRAM_PACKAGE) return
 
         val clipsTab = findById(root, AppDetector.ID_CLIPS_TAB)
         val isReelsTabSelected = clipsTab?.isSelected == true
